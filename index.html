@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tìm thời gian rảnh</title>
+<meta name="description" content="Mỗi người tô khung giờ rảnh, cả nhóm thấy ngay lúc nào rảnh chung.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3Cpath d='M8 9h7v6H8zM17 17h7v6h-7z' fill='%23fff'/%3E%3Cpath d='M17 9h7v6h-7zM8 17h7v6H8z' fill='%23fff' opacity='.45'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true">
+  <div class="stars"></div>
+  <div class="orb"></div>
+  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
+  <svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path class="h1" d="M0 190C160 90 300 80 470 170S760 60 930 110s300 120 510-10v220H0z"/>
+    <path class="h2" d="M0 230c200-90 380-20 560 10s330-110 520-60 240 70 360 20v120H0z"/>
+    <path class="h3" d="M0 280c240-70 460-40 720-10s480 0 720-50v100H0z"/>
+  </svg>
+</div>
+<p id="demo" class="demo" hidden>Bản chạy thử: chưa nối Firebase nên dữ liệu chỉ nằm trên máy này.</p>
+<main>
+
+<section id="home" hidden>
+  <header class="intro">
+    <h1>Hôm nào cả nhóm cùng rảnh?</h1>
+    <p>Tạo sự kiện rồi gửi link. Mỗi người tô giờ rảnh của mình, bao nhiêu tuần cũng được.</p>
+    <div id="home-fleet" class="fleet" aria-hidden="true"></div>
+  </header>
+  <div class="panel">
+  <form id="create" class="card">
+    <label for="c-title">Tên sự kiện</label>
+    <input id="c-title" maxlength="80" required placeholder="vd: Họp cuối năm" autocomplete="off">
+    <label for="c-desc">Mô tả (tùy chọn)</label>
+    <input id="c-desc" maxlength="300" placeholder="vd: Ăn tối rồi đi karaoke" autocomplete="off">
+    <div class="two">
+      <div><label for="c-from">Lịch bắt đầu lúc</label><select id="c-from"></select></div>
+      <div><label for="c-to">Kết thúc lúc</label><select id="c-to"></select></div>
+    </div>
+    <button class="primary" type="submit">Tạo sự kiện</button>
+  </form>
+  <section id="recent" class="card" hidden>
+    <h2>Sự kiện đã mở trên máy này</h2>
+    <ul id="recent-list" class="links"></ul>
+  </section>
+  </div>
+</section>
+
+<section id="event" hidden>
+  <header class="head">
+    <div class="row">
+      <a class="brand" href="./">Tìm thời gian rảnh</a>
+      <span class="spacer"></span>
+      <button id="settings" type="button" hidden>Cài đặt</button>
+      <button id="share" type="button" class="primary">Sao chép link</button>
+    </div>
+    <div class="hero">
+      <div>
+        <h1 id="title"></h1>
+        <p id="desc"></p>
+        <p id="count"></p>
+      </div>
+      <div id="fleet" class="fleet"></div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="card cal">
+      <div class="row">
+        <h2 id="cal-title">Lịch rảnh cả nhóm</h2>
+        <span class="spacer"></span>
+        <span id="editing" class="tag" hidden>Đang chọn giờ</span>
+      </div>
+      <p id="hint" class="muted"></p>
+      <div class="nav">
+        <button id="prev" type="button" aria-label="Tuần trước">‹</button>
+        <label class="jump"><span id="range"></span><input id="date" type="date" min="2026-12-01" aria-label="Chọn ngày để chuyển tuần"></label>
+        <button id="next" type="button" aria-label="Tuần sau">›</button>
+      </div>
+      <div id="weeks" class="chips"></div>
+      <div id="days" class="days"></div>
+      <div id="grid" class="grid"></div>
+      <div id="legend" class="legend"></div>
+      <div id="tools" class="tools" hidden>
+        <button id="copy" type="button">Chép sang tuần sau</button>
+        <button id="undo" type="button">Hoàn tác</button>
+        <button id="clear" type="button">Xóa tuần này</button>
+      </div>
+      <p id="detail" class="detail" aria-live="polite" hidden></p>
+      <button id="vote" type="button" class="primary wide">Vote lịch rảnh</button>
+      <form id="form" hidden>
+        <h2>Thông tin của bạn</h2>
+        <label for="name">Tên của bạn (bắt buộc)</label>
+        <input id="name" maxlength="40" required placeholder="vd: Nguyễn Văn A" autocomplete="name">
+        <label for="note">Lời nhắn (tùy chọn)</label>
+        <input id="note" maxlength="200" placeholder="vd: Mình sẽ đến muộn 15 phút" autocomplete="off">
+        <p id="sum" class="sum"></p>
+        <div class="actions">
+          <button id="cancel" type="button">Hủy</button>
+          <button id="save" type="submit" class="primary">Xác nhận vote</button>
+        </div>
+      </form>
+    </section>
+
+    <aside>
+      <section class="card">
+        <h2>Giờ nhiều người rảnh nhất</h2>
+        <ol id="best" class="best"></ol>
+      </section>
+      <section class="card">
+        <h2>Người tham gia</h2>
+        <ul id="people" class="people"></ul>
+      </section>
+    </aside>
+  </div>
+</section>
+
+<section id="message" class="card" hidden>
+  <h1 id="msg-title"></h1>
+  <p id="msg-text"></p>
+  <a href="./">Về trang tạo sự kiện</a>
+</section>
+</main>
+
+<dialog id="dlg">
+  <form id="edit">
+    <h2>Cài đặt sự kiện</h2>
+    <label for="e-title">Tên sự kiện</label>
+    <input id="e-title" maxlength="80" required>
+    <label for="e-desc">Mô tả</label>
+    <input id="e-desc" maxlength="300">
+    <div class="two">
+      <div><label for="e-from">Lịch bắt đầu lúc</label><select id="e-from"></select></div>
+      <div><label for="e-to">Kết thúc lúc</label><select id="e-to"></select></div>
+    </div>
+    <div class="actions">
+      <button id="e-cancel" type="button">Hủy</button>
+      <button type="submit" class="primary">Lưu</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
