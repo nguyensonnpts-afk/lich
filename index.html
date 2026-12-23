@@ -5,63 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tìm thời gian rảnh</title>
 <meta name="description" content="Mỗi người tô khung giờ rảnh, cả nhóm thấy ngay lúc nào rảnh chung.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f97316'/%3E%3Cpath d='M8 9h7v6H8zM17 17h7v6h-7z' fill='%23fff'/%3E%3Cpath d='M17 9h7v6h-7zM8 17h7v6H8z' fill='%23fff' opacity='.45'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%233d0c1c'/%3E%3Cpath d='M16 5a11 11 0 0 1 11 11' fill='none' stroke='%23f3c9c4' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23f3c9c4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="scene" aria-hidden="true">
-  <div class="stars"></div>
-  <div class="orb"></div>
-  <div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div>
-  <svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="none">
-    <path class="h1" d="M0 190C160 90 300 80 470 170S760 60 930 110s300 120 510-10v220H0z"/>
-    <path class="h2" d="M0 230c200-90 380-20 560 10s330-110 520-60 240 70 360 20v120H0z"/>
-    <path class="h3" d="M0 280c240-70 460-40 720-10s480 0 720-50v100H0z"/>
-  </svg>
-</div>
 <p id="demo" class="demo" hidden>Bản chạy thử: chưa nối Firebase nên dữ liệu chỉ nằm trên máy này.</p>
 <main>
 
-<section id="home" hidden>
-  <header class="intro">
-    <h1>Hôm nào cả nhóm cùng rảnh?</h1>
-    <p>Tạo sự kiện rồi gửi link. Mỗi người tô giờ rảnh của mình, bao nhiêu tuần cũng được.</p>
-    <div id="home-fleet" class="fleet" aria-hidden="true"></div>
-  </header>
-  <div class="panel">
-  <form id="create" class="card">
-    <label for="c-title">Tên sự kiện</label>
-    <input id="c-title" maxlength="80" required placeholder="vd: Họp cuối năm" autocomplete="off">
-    <label for="c-desc">Mô tả (tùy chọn)</label>
-    <input id="c-desc" maxlength="300" placeholder="vd: Ăn tối rồi đi karaoke" autocomplete="off">
-    <div class="two">
-      <div><label for="c-from">Lịch bắt đầu lúc</label><select id="c-from"></select></div>
-      <div><label for="c-to">Kết thúc lúc</label><select id="c-to"></select></div>
+<section id="home" class="tale" hidden>
+  <div class="opening">
+    <h1>Khi nào tất&nbsp;cả cùng&nbsp;rảnh?</h1>
+    <p>Tạo một sự kiện, gửi link cho nhóm. Mỗi người tô giờ rảnh của mình, bao nhiêu tuần cũng được.</p>
+    <form id="create">
+      <label for="c-title">Tên sự kiện</label>
+      <input id="c-title" maxlength="80" required placeholder="vd: Họp cuối năm" autocomplete="off">
+      <label for="c-desc">Mô tả (tùy chọn)</label>
+      <input id="c-desc" maxlength="300" placeholder="vd: Ăn tối ở quán quen" autocomplete="off">
+      <div class="two">
+        <div><label for="c-from">Lịch bắt đầu lúc</label><select id="c-from"></select></div>
+        <div><label for="c-to">Kết thúc lúc</label><select id="c-to"></select></div>
+      </div>
+      <button class="primary" type="submit">Tạo sự kiện</button>
+    </form>
+    <div id="recent" hidden>
+      <h2>Đã mở trên máy này</h2>
+      <ul id="recent-list" class="links"></ul>
     </div>
-    <button class="primary" type="submit">Tạo sự kiện</button>
-  </form>
-  <section id="recent" class="card" hidden>
-    <h2>Sự kiện đã mở trên máy này</h2>
-    <ul id="recent-list" class="links"></ul>
-  </section>
+  </div>
+  <div class="stage" aria-hidden="true"><svg id="tale-dial" class="dial" viewBox="0 0 400 400"></svg></div>
+  <div class="steps">
+    <div class="step reveal"><h2>Mỗi người tô giờ rảnh của mình</h2><p>Kéo trên lưới lịch, từng nửa tiếng một. Tuần này, tuần sau hay tháng sau đều được.</p></div>
+    <div class="step reveal"><h2>Lịch của cả nhóm chồng lên nhau</h2><p>Ai vừa vote xong, mọi máy đang mở sự kiện đều cập nhật ngay.</p></div>
+    <div class="step reveal"><h2>Giờ chung hiện ra</h2><p>Càng nhiều người rảnh, màu càng đậm. Như ví dụ này, ba người gặp nhau được từ 19:00 đến 21:00.</p><button id="to-top" type="button" class="primary">Tạo sự kiện của bạn</button></div>
   </div>
 </section>
 
 <section id="event" hidden>
+  <div id="bar"><b id="bar-title"></b><button id="bar-vote" type="button">Vote</button><i></i></div>
   <header class="head">
     <div class="row">
       <a class="brand" href="./">Tìm thời gian rảnh</a>
       <span class="spacer"></span>
       <button id="settings" type="button" hidden>Cài đặt</button>
-      <button id="share" type="button" class="primary">Sao chép link</button>
+      <button id="share" type="button">Sao chép link</button>
     </div>
     <div class="hero">
-      <div>
+      <div class="words">
         <h1 id="title"></h1>
         <p id="desc"></p>
+        <div id="crew"></div>
         <p id="count"></p>
       </div>
-      <div id="fleet" class="fleet"></div>
+      <svg id="day-dial" class="dial" viewBox="0 0 400 400" role="img" aria-labelledby="day-label"><title id="day-label"></title></svg>
     </div>
   </header>
 
@@ -104,11 +100,11 @@
     </section>
 
     <aside>
-      <section class="card">
+      <section class="card reveal">
         <h2>Giờ nhiều người rảnh nhất</h2>
         <ol id="best" class="best"></ol>
       </section>
-      <section class="card">
+      <section class="card reveal">
         <h2>Người tham gia</h2>
         <ul id="people" class="people"></ul>
       </section>

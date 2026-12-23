@@ -62,69 +62,70 @@ function readEvent(p) {
   return data;
 }
 
-/* ---------- Khung cảnh ---------- */
+/* ---------- Mặt đồng hồ 24 giờ, 12 giờ trưa ở trên cùng ---------- */
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-function setSky() {
-  const h = new Date().getHours();
-  document.documentElement.dataset.sky = h < 5 || h >= 19 ? "night" : h < 9 ? "dawn" : h < 16 ? "day" : "dusk";
-}
-setSky();
-setInterval(setSky, 60000);
-addEventListener("pointermove", e => {
-  if (e.pointerType === "mouse" && !calm.matches)
-    $("scene").style.setProperty("--px", (e.clientX / innerWidth - .5).toFixed(3));
-});
-
-const COLORS = ["#e5383b", "#f3722c", "#0f8b8d", "#3a66db", "#9b3fb5", "#d6336c", "#2b8a3e", "#8a5a2b"];
-const COLOR_OF = new Map(); // uid -> màu, giữ nguyên khi có người mới vào
-function colorOf(uid) {
-  if (!COLOR_OF.has(uid)) COLOR_OF.set(uid, COLORS[COLOR_OF.size % COLORS.length]);
-  return COLOR_OF.get(uid);
-}
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const initial = name => [...name.trim().split(/\s+/).at(-1)][0].toLocaleUpperCase("vi");
 const svg = (tag, attrs, text) => {
   const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const k in attrs) n.setAttribute(k, attrs[k]);
-  if (text) n.textContent = text;
+  if (text !== undefined) n.textContent = text;
   return n;
 };
-function balloon(color, letter, ink = "#fff") {
-  const s = svg("svg", { viewBox: "0 0 60 86" });
-  s.append(
-    svg("path", { d: "M20 58l5 13M40 58l-5 13", stroke: "#6b4a2f", "stroke-width": 1.5 }),
-    svg("path", { d: "M30 2C13 2 3 14 3 29c0 15 12 23 18 32h18c6-9 18-17 18-32C57 14 47 2 30 2z", fill: color }),
-    svg("path", { d: "M30 2C21 4 17 16 17 29s4 24 8 32h10c4-8 8-19 8-32S39 4 30 2z", fill: "#fff", opacity: .2 }),
-    svg("path", { d: "M21 61h18l-2 4H23z", fill: "#fff", opacity: .85 }),
-    svg("rect", { x: 23, y: 71, width: 14, height: 11, rx: 3, fill: "#a8703f" }),
-    svg("path", { d: "M23 75h14", stroke: "#7b4c26", "stroke-width": 1.5 }),
-    svg("text", { x: 30, y: 38, "text-anchor": "middle", fill: ink }, letter));
-  return s;
-}
-function confetti() {
-  if (calm.matches) return;
-  for (let i = 0; i < 46; i++) {
-    const bit = el("i", { className: "bit" });
-    bit.style.background = COLORS[i % COLORS.length];
-    document.body.append(bit);
-    const x = (Math.random() - .5) * Math.min(innerWidth, 900), y = -innerHeight * (.25 + Math.random() * .45);
-    bit.animate([
-      { transform: "translate(0, 0) rotate(0)", opacity: 1 },
-      { transform: `translate(${x * .8}px, ${y}px) rotate(${x}deg)`, opacity: 1, offset: .4, easing: "ease-in" },
-      { transform: `translate(${x}px, 40px) rotate(${x * 3}deg)`, opacity: 0 },
-    ], { duration: 1500 + Math.random() * 900, easing: "cubic-bezier(.1,.8,.3,1)" }).onfinish = () => bit.remove();
+const polar = (r, hour) => {
+  const a = (hour - 12) * Math.PI / 12;
+  return `${(200 + r * Math.sin(a)).toFixed(2)} ${(200 - r * Math.cos(a)).toFixed(2)}`;
+};
+const arc = (r, from, to) => `M${polar(r, from)}A${r} ${r} 0 ${to - from > 12 ? 1 : 0} 1 ${polar(r, to)}`;
+function drawFace(dial) {
+  const ticks = svg("g", { class: "ticks" });
+  for (let i = 0; i < 144; i++) {
+    const h = i / 6, big = i % 18 === 0;
+    ticks.append(svg("path", { d: `M${polar(big ? 180 : i % 6 ? 189 : 185, h)}L${polar(195, h)}`, class: big ? "big" : "" }));
   }
+  dial.append(ticks);
+  for (let h = 0; h < 24; h += 3) {
+    const [x, y] = polar(165, h).split(" ");
+    dial.append(svg("text", { x, y: +y + 5, class: "num" }, h));
+  }
+  const hand = svg("g", { class: "hand" });
+  hand.append(svg("path", { d: "M200 22V-4" }), svg("circle", { cx: 200, cy: -6, r: 3 }));
+  const tick = () => {
+    const d = new Date();
+    hand.setAttribute("transform", `rotate(${(d.getHours() + d.getMinutes() / 60 - 12) * 15} 200 200)`);
+  };
+  tick();
+  setInterval(tick, 60000);
+  dial.append(hand);
+}
+
+/* ---------- Hiệu ứng cuộn ---------- */
+function onScroll(fn) {
+  let queued = false;
+  const run = () => { queued = false; fn(); };
+  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(run); } };
+  addEventListener("scroll", ask, { passive: true });
+  addEventListener("resize", ask);
+  fn();
+}
+function revealOnScroll() {
+  if (calm.matches) return;
+  const seen = new IntersectionObserver(list => list.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); }
+  }), { rootMargin: "0px 0px -8%" });
+  for (const n of document.querySelectorAll(".reveal")) { n.classList.add("wait"); seen.observe(n); }
 }
 
 /* ---------- Trang tạo sự kiện ---------- */
 function startHome(store) {
   document.body.classList.add("at-home");
   $("home").hidden = false;
-  $("home-fleet").append(...["#e5383b", "#ffd166", "#3a66db"].map(c => el("span", { className: "fly" }, balloon(c, ""))));
   fillHours($("c-from"), $("c-to"), 8, 22);
   const recent = local.get("recent", []);
   $("recent").hidden = !recent.length;
   $("recent-list").replaceChildren(...recent.map(r =>
     el("li", {}, el("a", { href: `?e=${encodeURIComponent(r.id)}`, textContent: r.title }))));
+  startTale();
   $("create").addEventListener("submit", async e => {
     e.preventDefault();
     const data = readEvent("c");
@@ -141,6 +142,41 @@ function startHome(store) {
   });
 }
 
+// Mặt đồng hồ đứng yên khi cuộn: ba vòng giờ rảnh hiện dần rồi lộ ra khoảng chung.
+function startTale() {
+  const dial = $("tale-dial"), steps = [...document.querySelectorAll(".step")];
+  drawFace(dial);
+  revealOnScroll();
+  const shared = svg("path", { d: `${arc(146, 19, 21)}L${polar(62, 21)}A62 62 0 0 0 ${polar(62, 19)}Z`, class: "shared" });
+  dial.append(shared);
+  const rings = [[136, [[17, 22]]], [112, [[8, 11], [19, 23]]], [88, [[13, 15], [18, 21]]]].map(([r, spans]) => {
+    dial.append(svg("circle", { cx: 200, cy: 200, r, class: "track" }));
+    return spans.map(([a, b]) => {
+      const p = svg("path", { d: arc(r, a, b), class: "span", pathLength: 1 });
+      dial.append(p);
+      return p;
+    });
+  });
+  const time = svg("text", { x: 200, y: 197, class: "big-text" }, "19–21");
+  const note = svg("text", { x: 200, y: 218, class: "small-text" }, "3/3 người rảnh");
+  dial.append(time, note);
+  const ticks = dial.querySelector(".ticks");
+  onScroll(() => {
+    // Mỗi bước chạy từ 0 đến 1 khi chữ của nó đi từ mép dưới lên giữa màn hình.
+    const done = steps.map(s => clamp((innerHeight - s.getBoundingClientRect().top) / (innerHeight * .75)));
+    const draw = [done[0], clamp(done[1] * 2), clamp(done[1] * 2 - 1)];
+    rings.forEach((ring, i) => ring.forEach(p => { p.style.strokeDashoffset = 1 - draw[i]; p.style.opacity = draw[i] ? 1 : 0; }));
+    const end = clamp(done[2] * 1.6 - .6);
+    for (const n of [shared, time, note]) n.style.opacity = end;
+    if (!calm.matches) ticks.style.transform = `rotate(${scrollY / 12}deg)`;
+    document.body.classList.toggle("light", done[0] > .55);
+  });
+  $("to-top").onclick = () => {
+    scrollTo({ top: 0, behavior: calm.matches ? "auto" : "smooth" });
+    $("c-title").focus({ preventScroll: true });
+  };
+}
+
 /* ---------- Trang sự kiện ---------- */
 function startEvent(store, id) {
   let event = null, votes = [];
@@ -151,7 +187,7 @@ function startEvent(store, id) {
   let picked = null;        // ô đang xem chi tiết: {key, slot}
   let cells = new Map();    // "ngày|ô" -> phần tử
   let built = "";           // lưới đang vẽ cho tuần/chế độ nào
-  const flying = new Map(); // uid -> khinh khí cầu
+  let best = null;          // khoảng giờ nhiều người rảnh nhất
   const draftKey = `draft-${id}`;
 
   const toMap = slots => new Map(Object.entries(slots ?? {}).map(([k, v]) => [k, new Set(v)]));
@@ -174,7 +210,7 @@ function startEvent(store, id) {
     const wanted = [week, event.from, event.to, !!mine, today()].join();
     if (wanted === built) return paint();
     built = wanted;
-    $("range").textContent = `${dm(days[0])} – ${dm(days[6])}/${dateOf(days[6]).getFullYear()} ▾`;
+    $("range").textContent = `${dm(days[0])} – ${dm(days[6])}/${dateOf(days[6]).getFullYear()}`;
     $("prev").disabled = week <= mondayOf(FIRST_DAY);
     $("date").value = days.find(isOpen) ?? days[6];
     $("days").replaceChildren(el("span"), ...days.map(key => {
@@ -196,7 +232,6 @@ function startEvent(store, id) {
         c.dataset.slot = s;
         c.classList.toggle("half", s % 2 === 1);
         c.classList.toggle("past", !isOpen(key));
-        c.style.animationDelay = `${days.indexOf(key) * 28 + (s - event.from * 2) * 5}ms`;
         cells.set(`${key}|${s}`, c);
         out.push(c);
       }
@@ -207,8 +242,8 @@ function startEvent(store, id) {
   }
 
   function heat(level) {
-    // Nhạt -> cam -> cam đậm; người rảnh nhiều nhất là đậm nhất.
-    const stops = [[255, 226, 178], [255, 122, 47], [178, 24, 72]];
+    // Hồng nhạt -> đỏ rượu; người rảnh nhiều nhất là đậm nhất.
+    const stops = [[247, 221, 217], [205, 104, 120], [78, 14, 36]];
     const at = level < .6 ? [0, level / .6] : [1, (level - .6) / .4];
     const mix = stops[at[0]].map((v, i) => Math.round(v + (stops[at[0] + 1][i] - v) * at[1]));
     return `rgb(${mix})`;
@@ -251,6 +286,7 @@ function startEvent(store, id) {
       $("legend").replaceChildren("Ít người rảnh", el("i"), max ? `Nhiều nhất: ${max}/${votes.length} người` : "Nhiều người rảnh");
     }
     showDetail();
+    showDial();
     showWeeks();
   }
 
@@ -306,7 +342,6 @@ function startEvent(store, id) {
 
     $("people").replaceChildren(...(votes.length ? votes.map(v => {
       const face = el("span", { className: "face", textContent: initial(v.name) });
-      face.style.background = colorOf(v.uid);
       const text = el("span", {}, v.uid === store.uid ? `${v.name} (bạn)` : v.name);
       if (v.note) text.append(el("small", { textContent: v.note }));
       const who = el("button", { type: "button", className: "who" }, face, text);
@@ -317,36 +352,45 @@ function startEvent(store, id) {
       if (event.owner === store.uid || v.uid === store.uid) li.append(deleteButton(v));
       return li;
     }) : [el("li", { className: "empty", textContent: "Chưa có ai." })]));
-    $("count").textContent = votes.length ? `${votes.length} người đã vote` : "Chưa có ai vote, bạn mở hàng nhé";
-    showFleet();
+    $("count").textContent = votes.length ? `${votes.length} người đã vote` : "Chưa có ai vote";
+    best = runs[0] ?? null;
+    showCrew();
+    showDial();
   }
 
-  function showFleet() {
-    const crew = votes.slice(0, 8), box = $("fleet");
-    const keep = new Set(crew.map(v => v.uid));
-    if (!votes.length) keep.add("");
-    for (const [uid, b] of flying) if (!keep.has(uid)) { b.remove(); flying.delete(uid); }
-    if (!votes.length && !flying.has("")) {
-      const b = el("button", { type: "button", className: "fly", title: "Vote đầu tiên" }, balloon("#fff", "+", "#c2410c"));
-      b.setAttribute("aria-label", "Vote đầu tiên");
-      b.onclick = () => { if (!mine) $("vote").click(); };
-      flying.set("", b);
-      box.append(b);
-    }
-    for (const v of crew) {
-      let b = flying.get(v.uid);
-      if (!b) {
-        b = el("button", { type: "button", className: "fly" }, balloon(colorOf(v.uid), ""));
-        b.onclick = () => focusOn(v.uid);
-        flying.set(v.uid, b);
-        box.append(b);
-      }
-      b.querySelector("text").textContent = initial(v.name);
-      b.title = v.name;
+  function showCrew() {
+    $("crew").replaceChildren(...votes.slice(0, 9).map(v => {
+      const b = el("button", { type: "button", className: "face", textContent: initial(v.name), title: v.name });
       b.setAttribute("aria-label", `Xem lịch của ${v.name}`);
-      b.classList.toggle("dim", !!focusUid && focusUid !== v.uid);
-    }
-    box.dataset.more = votes.length > 8 ? `+${votes.length - 8}` : "";
+      b.setAttribute("aria-pressed", focusUid === v.uid);
+      b.onclick = () => focusOn(v.uid);
+      return b;
+    }), votes.length > 9 ? `+${votes.length - 9}` : "");
+  }
+
+  // Vòng 24 giờ của một ngày: ô đang xem, hoặc ngày có giờ đẹp nhất.
+  const dial = $("day-dial");
+  drawFace(dial);
+  const segs = Array.from({ length: 48 }, (_, s) => {
+    const p = svg("path", { d: arc(128, s / 2 + .04, s / 2 + .46), class: "seg" });
+    p.style.transitionDelay = `${s * 14}ms`;
+    dial.append(p);
+    return p;
+  });
+  const [dayText, timeText, freeText] = [[172, "small-text"], [211, "big-text"], [236, "small-text"]].map(([y, c]) => {
+    const t = svg("text", { x: 200, y, class: c });
+    dial.append(t);
+    return t;
+  });
+  function showDial() {
+    const at = picked && !mine ? { key: picked.key, start: picked.slot, end: picked.slot + 1 } : best;
+    const count = s => (at ? freeAt(at.key, s).length : 0);
+    const max = Math.max(1, ...segs.map((_, s) => count(s)));
+    segs.forEach((p, s) => { p.style.strokeOpacity = count(s) ? .25 + .75 * count(s) / max : .07; });
+    dayText.textContent = at ? dayName(at.key) : "Chưa có";
+    timeText.textContent = at ? `${clock(at.start)}–${clock(at.end)}` : "giờ chung";
+    freeText.textContent = at ? `${count(at.start)}/${votes.length} người rảnh` : "";
+    $("day-label").textContent = `${dayText.textContent} ${timeText.textContent} ${freeText.textContent}`;
   }
   function focusOn(uid) {
     if (mine) return toast("Lưu hoặc hủy phần đang chọn trước nhé.");
@@ -370,7 +414,7 @@ function startEvent(store, id) {
   }
 
   function render() {
-    $("title").textContent = event.title;
+    $("title").textContent = $("bar-title").textContent = event.title;
     $("desc").textContent = event.desc;
     $("desc").hidden = !event.desc;
     document.title = `${event.title} | Tìm thời gian rảnh`;
@@ -383,6 +427,7 @@ function startEvent(store, id) {
         ? "Chạm để chọn một ô, nhấn giữ rồi vuốt để chọn nhiều ô. Chạm vào tên ngày để chọn cả ngày."
         : "Bấm rồi kéo để chọn nhiều ô. Bấm vào tên ngày để chọn cả ngày.") + " Bấm ‹ › để sang tuần khác, giờ đã chọn vẫn được giữ."
       : "Màu càng đậm càng nhiều người rảnh. Bấm vào một ô để xem ai rảnh.";
+    $("bar-vote").textContent = mine ? "Lưu vote" : myVote() ? "Sửa vote" : "Vote";
     $("editing").hidden = $("tools").hidden = $("form").hidden = !mine;
     $("vote").hidden = $("legend").hidden = !!mine;
     $("vote").textContent = myVote() ? "Sửa vote của bạn" : "Vote lịch rảnh";
@@ -533,7 +578,6 @@ function startEvent(store, id) {
       mine = null;
       render();
       $("cal-title").scrollIntoView({ block: "start" });
-      confetti();
       toast("Đã lưu vote của bạn.");
     } catch (err) {
       console.error(err);
@@ -543,6 +587,18 @@ function startEvent(store, id) {
       $("save").textContent = "Xác nhận vote";
     }
   });
+
+  /* --- Hiệu ứng cuộn --- */
+  const head = document.querySelector(".head");
+  revealOnScroll();
+  onScroll(() => {
+    if (!head.offsetHeight) return;   // trang sự kiện chưa hiện
+    const room = document.documentElement.scrollHeight - innerHeight;
+    $("bar").classList.toggle("on", scrollY > head.offsetHeight - 80);
+    $("bar").style.setProperty("--read", room > 0 ? clamp(scrollY / room) : 0);
+    if (!calm.matches) head.style.setProperty("--go", clamp(scrollY / head.offsetHeight));
+  });
+  $("bar-vote").onclick = () => { if (!mine) $("vote").click(); else $("form").scrollIntoView({ behavior: "smooth" }); };
 
   /* --- Nút khác --- */
   $("prev").onclick = () => go(addDays(week, -7));

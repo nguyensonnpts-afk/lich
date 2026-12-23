@@ -30,4 +30,4 @@ Khi `config.js` còn trống, web chạy thử và chỉ lưu trên máy đang m
 python3 -m http.server 8000
 ```
 
-Font Phudu và Be Vietnam Pro dùng giấy phép SIL Open Font License 1.1.
+Font Cormorant và Be Vietnam Pro dùng giấy phép SIL Open Font License 1.1.
